@@ -289,6 +289,7 @@ export interface PublishDraftsResult {
 /** A shift, or a person on a shift, left off a week copy. */
 export interface DuplicateWeekSkip {
   source_shift_id: string
+  target_week_start: string
   user_id: string | null
   date: string
   start_time: string
@@ -305,21 +306,29 @@ export interface DuplicateWeekSkip {
 
 export interface DuplicateWeekOverride {
   source_shift_id: string
+  target_week_start: string
   user_id: string
   /** The rules the user was shown; any other rule still blocks. */
   conflict_types: string[]
 }
 
-export interface DuplicateWeekParams {
+export interface CopyWeeksParams {
   home_id: string
   /** Monday of the week copied from. */
   week_start: string
-  /** Monday of the week copied into, up to 5 weeks either side. */
-  target_week_start: string
+  /** Mondays of the weeks copied into, up to 5 weeks either side. */
+  target_week_starts: string[]
   include_unassigned?: boolean
   overrides?: DuplicateWeekOverride[]
   /** Report what would happen without saving anything. */
   preview?: boolean
+}
+
+export interface CopyWeeksResult {
+  preview: boolean
+  source_week_start: string
+  /** One per target week, earliest first. */
+  weeks: DuplicateWeekResult[]
 }
 
 export interface DuplicateWeekResult {
@@ -415,9 +424,10 @@ export const shiftsApi = {
     return response.data
   },
 
-  // Copy a home's week of shifts and staff to another week, or preview doing so.
-  duplicateWeek: async (params: DuplicateWeekParams): Promise<DuplicateWeekResult> => {
-    const response = await api.post<DuplicateWeekResult>('/shifts/duplicate-week', params)
+  // Copy a home's week of shifts and staff to one or more weeks, or preview doing so.
+  // Every person is checked in every week, so a busy week takes longer than the usual timeout.
+  copyWeeks: async (params: CopyWeeksParams): Promise<CopyWeeksResult> => {
+    const response = await api.post<CopyWeeksResult>('/shifts/copy-weeks', params, { timeout: 120000 })
     return response.data
   },
 
