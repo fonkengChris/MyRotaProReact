@@ -286,20 +286,54 @@ export interface PublishDraftsResult {
   timetable: { id: string; name: string } | null
 }
 
-export interface DuplicateWeekResult {
+/** A shift, or a person on a shift, left off a week copy. */
+export interface DuplicateWeekSkip {
+  source_shift_id: string
+  user_id: string | null
+  date: string
+  start_time: string
+  end_time: string
+  shift_type: string
+  staff_name: string | null
+  reason: string
+  /** Every rule broken, where `reason` is only the first. */
+  messages: string[]
+  conflict_types: string[]
+  /** The current user may approve this conflict and copy the person anyway. */
+  overridable: boolean
+}
+
+export interface DuplicateWeekOverride {
+  source_shift_id: string
+  user_id: string
+  /** The rules the user was shown; any other rule still blocks. */
+  conflict_types: string[]
+}
+
+export interface DuplicateWeekParams {
+  home_id: string
+  /** Monday of the week copied from. */
+  week_start: string
+  /** Monday of the week copied into, up to 5 weeks either side. */
   target_week_start: string
+  include_unassigned?: boolean
+  overrides?: DuplicateWeekOverride[]
+  /** Report what would happen without saving anything. */
+  preview?: boolean
+}
+
+export interface DuplicateWeekResult {
+  preview: boolean
+  source_week_start: string
+  target_week_start: string
+  target_existing_shifts: number
+  assignments_overridden: number
+  draft_assignments: number
   source_shifts: number
   shifts_created: number
   shifts_updated: number
   assignments_copied: number
-  skipped: {
-    date: string
-    start_time: string
-    end_time: string
-    shift_type: string
-    staff_name: string | null
-    reason: string
-  }[]
+  skipped: DuplicateWeekSkip[]
 }
 
 export const shiftsApi = {
@@ -381,9 +415,9 @@ export const shiftsApi = {
     return response.data
   },
 
-  // Copy a week's allocated shifts and staff to the following week.
-  duplicateWeek: async (homeId: string, weekStart: string): Promise<DuplicateWeekResult> => {
-    const response = await api.post<DuplicateWeekResult>('/shifts/duplicate-week', { home_id: homeId, week_start: weekStart })
+  // Copy a home's week of shifts and staff to another week, or preview doing so.
+  duplicateWeek: async (params: DuplicateWeekParams): Promise<DuplicateWeekResult> => {
+    const response = await api.post<DuplicateWeekResult>('/shifts/duplicate-week', params)
     return response.data
   },
 

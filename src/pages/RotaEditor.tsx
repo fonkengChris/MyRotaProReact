@@ -13,15 +13,17 @@ import {
   CogIcon,
   EyeIcon,
   DocumentArrowUpIcon,
+  DocumentDuplicateIcon,
   CalendarIcon,
   BuildingOffice2Icon
 } from '@heroicons/react/24/outline'
-import { rotasApi, aiSolverApi, shiftsApi, usersApi, servicesApi, homesApi, weeklySchedulesApi, DuplicateWeekResult } from '@/lib/api'
+import { rotasApi, aiSolverApi, shiftsApi, usersApi, servicesApi, homesApi, weeklySchedulesApi } from '@/lib/api'
 import { format, addWeeks, subWeeks, startOfWeek, endOfWeek, addDays } from 'date-fns'
 import toast from 'react-hot-toast'
 import RotaGrid from '@/components/RotaGrid'
 import ShiftModal from '@/components/ShiftModal'
 import CopyShiftModal from '@/components/CopyShiftModal'
+import CopyWeekModal from '@/components/CopyWeekModal'
 import ConflictAlert from '@/components/ConflictAlert'
 import MultiHomeSelector from '@/components/MultiHomeSelector'
 import WeekAssignmentSummary from '@/components/WeekAssignmentSummary'
@@ -101,8 +103,7 @@ const RotaEditor: React.FC = () => {
     overrideResolver.current = null
   }
 
-  // Outcome of "Copy to Next Week", including anyone who couldn't be copied.
-  const [duplicateResult, setDuplicateResult] = useState<DuplicateWeekResult | null>(null)
+  const [isCopyWeekOpen, setIsCopyWeekOpen] = useState(false)
 
   // Fetch all homes for selector
   const { data: homes = [], isLoading: homesLoading } = useQuery({
@@ -190,24 +191,14 @@ const RotaEditor: React.FC = () => {
 
 
   // Navigation functions
-  const goToPreviousWeek = () => {
-    const newWeekStart = subWeeks(currentWeekStart, 1)
-    setCurrentWeekStart(newWeekStart)
-    navigate(`/rota/${format(newWeekStart, 'yyyy-MM-dd')}`)
-  }
-
-  const goToNextWeek = () => {
-    const newWeekStart = addWeeks(currentWeekStart, 1)
-    setCurrentWeekStart(newWeekStart)
-    navigate(`/rota/${format(newWeekStart, 'yyyy-MM-dd')}`)
-  }
-
-  const goToCurrentWeek = () => {
-    const now = new Date()
-    const weekStart = startOfWeek(now, { weekStartsOn: 1 })
+  const goToWeek = (weekStart: Date) => {
     setCurrentWeekStart(weekStart)
     navigate(`/rota/${format(weekStart, 'yyyy-MM-dd')}`)
   }
+
+  const goToPreviousWeek = () => goToWeek(subWeeks(currentWeekStart, 1))
+  const goToNextWeek = () => goToWeek(addWeeks(currentWeekStart, 1))
+  const goToCurrentWeek = () => goToWeek(startOfWeek(new Date(), { weekStartsOn: 1 }))
 
   // AI Generation for single home
   const handleAIGenerate = async () => {
@@ -748,23 +739,9 @@ const RotaEditor: React.FC = () => {
     }
   }
 
-  // Copy this week's allocated shifts and staff to next week
-  const handleDuplicateWeek = async () => {
-    try {
-      const result = await shiftsApi.duplicateWeek(
-        ensureStringHomeId(selectedHomeId),
-        format(currentWeekStart, 'yyyy-MM-dd')
-      )
-      if (result.source_shifts === 0) {
-        toast.error('No shifts with staff allocated this week to copy')
-        return
-      }
-      setDuplicateResult(result)
-      queryClient.invalidateQueries({ queryKey: ['shifts'] })
-      queryClient.invalidateQueries({ queryKey: ['conflicts'] })
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed to copy this week')
-    }
+  const handleWeekCopied = () => {
+    queryClient.invalidateQueries({ queryKey: ['shifts'] })
+    queryClient.invalidateQueries({ queryKey: ['conflicts'] })
   }
 
   // Draft (unpublished auto-generated) assignments in this home's week. Rota Editor drafts are
@@ -1191,7 +1168,7 @@ const RotaEditor: React.FC = () => {
                 onUnassignStaff={handleUnassignStaff}
                 onResetWeek={handleResetWeek}
                 onDeleteWeek={handleDeleteWeek}
-                onDuplicateWeek={handleDuplicateWeek}
+                onCopyWeek={() => setIsCopyWeekOpen(true)}
                 canEdit={permissions.canManageRotas || false}
                 conflicts={conflicts?.conflicts || []}
                 homeId={selectedHomeId}
@@ -1213,6 +1190,14 @@ const RotaEditor: React.FC = () => {
                       : 'Contact your manager to create a rota for this week'
                   }
                 </p>
+                {permissions.canManageRotas && isValidHomeId && shifts.length === 0 && (
+                  <div className="mb-3">
+                    <Button variant="outline" size="sm" onClick={() => setIsCopyWeekOpen(true)}>
+                      <DocumentDuplicateIcon className="h-4 w-4 mr-2" />
+                      Copy from Another Week
+                    </Button>
+                  </div>
+                )}
                 {permissions.canManageRotas && !weekRota && (
                   <div className="space-x-2">
                     <Button
@@ -1305,7 +1290,6 @@ const RotaEditor: React.FC = () => {
         />
       )}
 
-      {/* Outcome of copying the week to next week */}
       <CopyShiftModal
         shift={copyingShift}
         weekStart={currentWeekStart}
@@ -1313,59 +1297,15 @@ const RotaEditor: React.FC = () => {
         onCopy={handleCopyShift}
       />
 
-      {duplicateResult && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-xl max-w-lg w-full mx-4 border border-neutral-200 dark:border-neutral-700">
-            <div className="px-6 py-4 border-b border-neutral-300 dark:border-neutral-700">
-              <h2 className="text-lg font-semibold text-neutral-950 dark:text-neutral-100">
-                Copied to w/c {format(new Date(`${duplicateResult.target_week_start}T00:00:00`), 'd MMM')}
-              </h2>
-            </div>
-            <div className="px-6 py-4 space-y-3">
-              <p className="text-sm text-neutral-700 dark:text-neutral-300">
-                {duplicateResult.shifts_created} shift{duplicateResult.shifts_created !== 1 ? 's' : ''} created
-                {duplicateResult.shifts_updated > 0 && `, ${duplicateResult.shifts_updated} existing filled`}
-                {' '}and {duplicateResult.assignments_copied} staff assignment{duplicateResult.assignments_copied !== 1 ? 's' : ''} copied.
-              </p>
-              {duplicateResult.skipped.length > 0 && (
-                <>
-                  <p className="text-sm text-neutral-700 dark:text-neutral-300">
-                    {duplicateResult.skipped.length} couldn't be copied. Check these next week:
-                  </p>
-                  <ul className="space-y-2 max-h-64 overflow-y-auto">
-                    {duplicateResult.skipped.map((item, i) => (
-                      <li
-                        key={i}
-                        className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-2"
-                      >
-                        <span className="font-medium">
-                          {format(new Date(`${item.date}T00:00:00`), 'EEE d MMM')}, {item.start_time}–{item.end_time}
-                          {item.staff_name && ` · ${item.staff_name}`}
-                        </span>
-                        <br />
-                        {item.reason}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-            <div className="px-6 py-4 border-t border-neutral-300 dark:border-neutral-700 flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setDuplicateResult(null)}>
-                Close
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setDuplicateResult(null)
-                  goToNextWeek()
-                }}
-              >
-                View next week
-              </Button>
-            </div>
-          </div>
-        </div>
+      {isCopyWeekOpen && isValidHomeId && (
+        <CopyWeekModal
+          homeId={ensureStringHomeId(selectedHomeId)}
+          homeName={homes.find((home) => home.id === ensureStringHomeId(selectedHomeId))?.name}
+          weekStart={currentWeekStart}
+          onClose={() => setIsCopyWeekOpen(false)}
+          onCopied={handleWeekCopied}
+          onViewWeek={goToWeek}
+        />
       )}
 
       {/* Admin override confirmation — overlap is never offered here (backend hard-blocks it). */}
