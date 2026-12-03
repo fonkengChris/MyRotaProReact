@@ -3,12 +3,14 @@ import { format, startOfWeek, endOfWeek, addDays, addWeeks, subWeeks, isSameDay 
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
+import CopyAvailabilityModal from '@/components/CopyAvailabilityModal'
 import { 
   ChevronLeftIcon,
   ChevronRightIcon,
   CheckIcon,
   XMarkIcon,
-  CalendarDaysIcon
+  CalendarDaysIcon,
+  DocumentDuplicateIcon
 } from '@heroicons/react/24/outline'
 import { Availability, AvailabilityStatus, ShiftType, TimeOffRequest, formatShiftTypeLabel } from '@/types'
 import {
@@ -50,6 +52,7 @@ const WeeklyAvailabilitySelector: React.FC<WeeklyAvailabilitySelectorProps> = ({
 }) => {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
   const [selectedDays, setSelectedDays] = useState<Set<string>>(new Set())
+  const [isCopyOpen, setIsCopyOpen] = useState(false)
   const [defaultStatus, setDefaultStatus] = useState<AvailabilityStatus>('available')
   const [defaultStartTime, setDefaultStartTime] = useState('09:00')
   const [defaultEndTime, setDefaultEndTime] = useState('17:00')
@@ -84,6 +87,9 @@ const WeeklyAvailabilitySelector: React.FC<WeeklyAvailabilitySelectorProps> = ({
   }
 
   const weekAvailability = getWeekAvailability()
+  const hasDaysToCopy = Object.keys(weekAvailability).some(
+    (date) => !getApprovedLeaveForDate(date, approvedLeaveRequests)
+  )
 
   // Navigation functions
   const goToPreviousWeek = () => {
@@ -172,7 +178,7 @@ const WeeklyAvailabilitySelector: React.FC<WeeklyAvailabilitySelectorProps> = ({
   return (
     <div className="space-y-6">
       {/* Header with Week Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-medium text-neutral-900 dark:text-neutral-100">Weekly Day Availability</h3>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -180,7 +186,20 @@ const WeeklyAvailabilitySelector: React.FC<WeeklyAvailabilitySelectorProps> = ({
           </p>
         </div>
         
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsCopyOpen(true)}
+              disabled={!hasDaysToCopy}
+              title={hasDaysToCopy ? undefined : 'Set availability for this week first'}
+            >
+              <DocumentDuplicateIcon className="h-4 w-4 mr-2" />
+              Copy Week
+            </Button>
+          )}
+
           <Button
             variant="outline"
             size="sm"
@@ -443,6 +462,16 @@ const WeeklyAvailabilitySelector: React.FC<WeeklyAvailabilitySelectorProps> = ({
           )}
         </CardContent>
       </Card>
+
+      {isCopyOpen && (
+        <CopyAvailabilityModal
+          userId={userId}
+          weekStart={currentWeekStart}
+          availabilities={availabilities}
+          approvedLeaveRequests={approvedLeaveRequests}
+          onClose={() => setIsCopyOpen(false)}
+        />
+      )}
     </div>
   )
 }

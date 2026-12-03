@@ -551,6 +551,21 @@ export const rotasApi = {
 }
 
 // Availability API
+export interface CopyAvailabilityParams {
+  user_id: string
+  week_start: string
+  target_week_starts: string[]
+  replace_existing: boolean
+}
+
+export interface CopyAvailabilityResult {
+  days_copied: number
+  /** Left as they were because they were already set. */
+  days_kept: number
+  /** Left as they were because they are approved leave. */
+  days_on_leave: number
+}
+
 export const availabilityApi = {
   getAll: async (params?: {
     user_id?: string
@@ -579,6 +594,12 @@ export const availabilityApi = {
 
   delete: async (id: string): Promise<{ message: string }> => {
     const response = await api.delete<{ message: string }>(`/availability/${id}`)
+    return response.data
+  },
+
+  // Copy a person's week to one or more of the next five. Approved leave days are never changed.
+  copyWeek: async (params: CopyAvailabilityParams): Promise<CopyAvailabilityResult> => {
+    const response = await api.post<CopyAvailabilityResult>('/availability/copy-week', params)
     return response.data
   },
 
