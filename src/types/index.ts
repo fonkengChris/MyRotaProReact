@@ -83,7 +83,8 @@ export interface KeyWorkerCaseloadEntry {
   staff: User[]
 }
 
-export type Skill = 'medication' | 'personal_care' | 'domestic_support' | 'social_support' | 'specialist_care'
+// `long_shift`: may work shifts over 8 working hours (e.g. 12h days); without it staff are limited to 8h shifts.
+export type Skill = 'medication' | 'personal_care' | 'domestic_support' | 'social_support' | 'specialist_care' | 'long_shift'
 
 /**
  * Must match `shift_type` enum on the Shift model (`MyRotaProNode/models/Shift.js`).

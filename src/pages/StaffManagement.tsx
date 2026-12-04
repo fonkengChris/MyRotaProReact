@@ -1555,7 +1555,7 @@ const StaffManagement: React.FC = () => {
               <div>
                 <h4 className="text-sm font-medium text-neutral-800 dark:text-neutral-300 mb-3">Skills</h4>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                  {['medication', 'personal_care', 'domestic_support', 'social_support', 'specialist_care'].map((skill) => (
+                  {['medication', 'personal_care', 'domestic_support', 'social_support', 'specialist_care', 'long_shift'].map((skill) => (
                     <label key={skill} className="flex items-center space-x-2">
                       <input
                         type="checkbox"
@@ -1576,6 +1576,9 @@ const StaffManagement: React.FC = () => {
                     </label>
                   ))}
                 </div>
+                <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  Long shift: can work shifts over 8 hours (e.g. 12h days). Without it, this person is limited to 8h shifts.
+                </p>
               </div>
 
               {/* Preferred Shift Types */}
