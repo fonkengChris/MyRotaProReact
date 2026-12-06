@@ -1027,7 +1027,35 @@ export interface PayrollRecord {
   // Hours paid for 1-to-1 shifts outside the staff member's background shifts
   // (already included in day_hours).
   one_to_one_hours?: number
+  // Final mode only: flat GBP total of manual adjustments (already in gross_pay).
+  // Their hours/nights/leave days are already folded into the fields above.
+  adjustment_amount?: number
+  adjustments?: PayrollAdjustment[]
 }
+
+// Manual admin correction applied on top of final payroll. All values are signed deltas.
+export interface PayrollAdjustment {
+  id: string
+  user_id: string
+  user_name?: string
+  home_id?: string | null
+  date: string
+  day_hours: number
+  night_hours: number
+  sleep_nights: number
+  leave_days: number
+  amount: number
+  reason: string
+  created_by?: string
+  created_by_name?: string
+  created_at?: string
+  updated_at?: string
+}
+
+export type PayrollAdjustmentInput = Pick<
+  PayrollAdjustment,
+  'date' | 'day_hours' | 'night_hours' | 'sleep_nights' | 'leave_days' | 'amount' | 'reason'
+>
 
 export interface PayrollReportResponse {
   start_date: string
@@ -1044,5 +1072,7 @@ export interface PayrollReportResponse {
     total_gross_pay?: number
     total_needs_review?: number
     total_one_to_one_hours?: number
+    total_adjustment_amount?: number
+    total_adjustments?: number
   }
 }

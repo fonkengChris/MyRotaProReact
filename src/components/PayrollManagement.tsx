@@ -2,9 +2,15 @@ import React, { useMemo, useState } from 'react'
 import { format, startOfMonth, endOfMonth } from 'date-fns'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
-import { DocumentArrowDownIcon } from '@heroicons/react/24/outline'
-import { payrollApi } from '@/lib/api'
-import { PayrollRecord, PayrollReportResponse } from '@/types'
+import {
+  DocumentArrowDownIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@heroicons/react/24/outline'
+import { payrollApi, usersApi } from '@/lib/api'
+import { PayrollAdjustment, PayrollRecord, PayrollReportResponse } from '@/types'
+import PayrollAdjustmentModal, { StaffOption } from '@/components/PayrollAdjustmentModal'
 
 interface PayrollManagementProps {
   homeId?: string
@@ -30,6 +36,25 @@ const asNumber = (value: unknown): number => {
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
+
+const signed = (value: number, digits = 1) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`
+
+/** e.g. "+2.0 day hrs, +£25.00" */
+const describeAdjustment = (adj: PayrollAdjustment) => {
+  const parts: string[] = []
+  if (adj.day_hours) parts.push(`${signed(adj.day_hours)} day hrs`)
+  if (adj.night_hours) parts.push(`${signed(adj.night_hours)} night hrs`)
+  if (adj.sleep_nights) parts.push(`${signed(adj.sleep_nights, 0)} sleep night${Math.abs(adj.sleep_nights) === 1 ? '' : 's'}`)
+  if (adj.leave_days) parts.push(`${signed(adj.leave_days)} leave days`)
+  if (adj.amount) parts.push(`${adj.amount > 0 ? '+' : '−'}${money(Math.abs(adj.amount))}`)
+  return parts.join(', ')
+}
+
+interface AdjustModalState {
+  open: boolean
+  staff?: StaffOption
+  adjustment?: PayrollAdjustment | null
+}
 
 const normalizeResponse = (
   payload: PayrollReportResponse | any[],
@@ -63,6 +88,9 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
   const [isDownloading, setIsDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const canEditRates = userRole === 'admin'
+  const [adjustModal, setAdjustModal] = useState<AdjustModalState>({ open: false })
+  const [staffOptions, setStaffOptions] = useState<StaffOption[]>([])
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const rows = useMemo(() => report?.records ?? [], [report])
 
@@ -100,6 +128,62 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
 
   const canSearch = !!startDate && !!endDate && startDate <= endDate
   const canDownload = !!report && rows.length > 0
+  // Adjustments are corrections to actual (final) pay, so they're only editable there.
+  const canAdjust = canEditRates && !!report && reportMode === 'final'
+
+  const adjustments = useMemo(
+    () =>
+      rows
+        .flatMap((row) => (row.adjustments ?? []).map((adj) => ({ ...adj, user_name: adj.user_name ?? row.name })))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.user_name.localeCompare(b.user_name)),
+    [rows]
+  )
+  const totalAdjustmentAmount = adjustments.reduce((sum, a) => sum + asNumber(a.amount), 0)
+
+  // Re-run the report currently on screen (same period/mode) after an adjustment changes.
+  const refreshReport = async () => {
+    if (!report) return
+    try {
+      const data = await payrollApi.getReport({
+        start_date: report.start_date,
+        end_date: report.end_date,
+        home_id: homeId,
+        sleep_night_pay: sleepNightPay,
+        mode: reportMode,
+      })
+      setReport(normalizeResponse(data, report.start_date, report.end_date))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to refresh payroll report')
+    }
+  }
+
+  const openAddAdjustment = async () => {
+    setAdjustModal({ open: true })
+    if (staffOptions.length) return
+    try {
+      const users = await usersApi.getAll(homeId ? { home_id: homeId } : undefined)
+      setStaffOptions(
+        users
+          .map((u: any) => ({ id: String(u.id ?? u._id), name: u.name as string }))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      )
+    } catch {
+      setError('Failed to load staff list')
+    }
+  }
+
+  const handleDeleteAdjustment = async (adj: PayrollAdjustment) => {
+    if (!window.confirm(`Delete this adjustment for ${adj.user_name ?? 'this staff member'}?\n${describeAdjustment(adj)}`)) return
+    setDeletingId(adj.id)
+    try {
+      await payrollApi.deleteAdjustment(adj.id)
+      await refreshReport()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete adjustment')
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   const handleSearch = async () => {
     if (!canSearch) return
@@ -269,9 +353,32 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
           {!report ? (
             <p className="text-sm text-neutral-600">No payroll data loaded yet.</p>
           ) : rows.length === 0 ? (
-            <p className="text-sm text-neutral-600">No payroll rows found for the selected dates.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-neutral-600">No payroll rows found for the selected dates.</p>
+              {canAdjust && (
+                <Button variant="outline" size="sm" onClick={openAddAdjustment}>
+                  <PlusIcon className="h-4 w-4 mr-1" />
+                  Add adjustment
+                </Button>
+              )}
+            </div>
           ) : (
             <div className="space-y-4">
+              {canAdjust && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-neutral-600">
+                    Something the system missed? Use <span className="font-medium">Adjust</span> on a row, or add an
+                    adjustment for someone not listed.
+                  </p>
+                  <Button variant="outline" size="sm" onClick={openAddAdjustment}>
+                    <PlusIcon className="h-4 w-4 mr-1" />
+                    Add adjustment
+                  </Button>
+                </div>
+              )}
+              {report && reportMode === 'draft' && canEditRates && (
+                <p className="text-sm text-neutral-600">Manual adjustments apply to the final payroll only.</p>
+              )}
               {reportMode === 'final' && needsReviewCount > 0 && (
                 <div className="rounded-lg border border-warning-300 bg-warning-50 px-4 py-3 text-sm text-warning-700">
                   <span className="font-semibold">Review needed:</span>{' '}
@@ -297,7 +404,16 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Sleep Nights</th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Sleep-in Pay</th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Leave Pay</th>
+                      {reportMode === 'final' && (
+                        <th
+                          className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide"
+                          title="Flat £ from manual adjustments (adjusted hours, nights and leave are already in their columns)"
+                        >
+                          Adjust.
+                        </th>
+                      )}
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Gross</th>
+                      {canAdjust && <th className="px-2 py-3" aria-label="Actions" />}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-neutral-200">
@@ -311,6 +427,14 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
                               title={`${asNumber(row.needs_review)} shift(s) paid on rostered time — no clock-out recorded`}
                             >
                               *
+                            </span>
+                          )}
+                          {(row.adjustments?.length ?? 0) > 0 && (
+                            <span
+                              className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary"
+                              title={row.adjustments!.map((a) => `${a.date}: ${describeAdjustment(a)} — ${a.reason}`).join('\n')}
+                            >
+                              adjusted
                             </span>
                           )}
                         </td>
@@ -329,9 +453,31 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
                             </span>
                           )}
                         </td>
+                        {reportMode === 'final' && (
+                          <td className="px-4 py-3 text-sm text-neutral-900 text-right">
+                            {asNumber(row.adjustment_amount) ? money(asNumber(row.adjustment_amount)) : '-'}
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-sm font-semibold text-neutral-900 text-right">
                           {money(asNumber(row.gross_pay))}
                         </td>
+                        {canAdjust && (
+                          <td className="px-2 py-3 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setAdjustModal({
+                                  open: true,
+                                  staff: { id: String(row.user_id ?? row.id), name: row.name },
+                                })
+                              }
+                            >
+                              <PencilSquareIcon className="h-4 w-4 mr-1" />
+                              Adjust
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -367,10 +513,81 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
                   <p className="text-lg font-semibold text-cyan-300">{money(totals.totalGross)}</p>
                 </div>
               </div>
+
+              {reportMode === 'final' && adjustments.length > 0 && (
+                <div className="rounded-lg border border-neutral-200">
+                  <div className="flex items-center justify-between border-b border-neutral-200 bg-neutral-50 px-4 py-2">
+                    <p className="text-sm font-semibold text-neutral-800">
+                      Manual adjustments ({adjustments.length})
+                    </p>
+                    <p className="text-xs text-neutral-600">Flat amounts: {money(totalAdjustmentAmount)}</p>
+                  </div>
+                  <ul className="divide-y divide-neutral-200">
+                    {adjustments.map((adj) => (
+                      <li key={adj.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="text-neutral-900">
+                            <span className="font-medium">{adj.user_name}</span>
+                            <span className="text-neutral-500"> · {adj.date} · </span>
+                            {describeAdjustment(adj)}
+                          </p>
+                          <p className="text-neutral-600 break-words">
+                            {adj.reason}
+                            {adj.created_by_name && (
+                              <span className="text-neutral-500"> — by {adj.created_by_name}</span>
+                            )}
+                          </p>
+                        </div>
+                        {canAdjust && (
+                          <div className="flex gap-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              aria-label="Edit adjustment"
+                              onClick={() =>
+                                setAdjustModal({
+                                  open: true,
+                                  staff: { id: adj.user_id, name: adj.user_name ?? '' },
+                                  adjustment: adj,
+                                })
+                              }
+                            >
+                              <PencilSquareIcon className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              aria-label="Delete adjustment"
+                              loading={deletingId === adj.id}
+                              onClick={() => handleDeleteAdjustment(adj)}
+                            >
+                              <TrashIcon className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </CardContent>
       </Card>
+
+      {report && (
+        <PayrollAdjustmentModal
+          isOpen={adjustModal.open}
+          onClose={() => setAdjustModal({ open: false })}
+          onSaved={refreshReport}
+          periodStart={report.start_date}
+          periodEnd={report.end_date}
+          homeId={homeId}
+          staff={adjustModal.staff}
+          staffOptions={staffOptions}
+          adjustment={adjustModal.adjustment}
+        />
+      )}
     </div>
   )
 }

@@ -28,6 +28,8 @@ import { KeyWorkerAccess, KeyWorkerAccessResponse,
   MessageThreadResponse,
   MessageUserBrief,
   PayrollReportResponse,
+  PayrollAdjustment,
+  PayrollAdjustmentInput,
   OvertimeRequest,
   RestException,
   HoursCapException,
@@ -1080,6 +1082,22 @@ export const timetablesApi = {
 };
 
 export const payrollApi = {
+  createAdjustment: async (
+    data: PayrollAdjustmentInput & { user_id: string; home_id?: string }
+  ): Promise<PayrollAdjustment> => {
+    const response = await api.post<PayrollAdjustment>('/payroll/adjustments', data)
+    return response.data
+  },
+
+  updateAdjustment: async (id: string, data: Partial<PayrollAdjustmentInput>): Promise<PayrollAdjustment> => {
+    const response = await api.put<PayrollAdjustment>(`/payroll/adjustments/${id}`, data)
+    return response.data
+  },
+
+  deleteAdjustment: async (id: string): Promise<void> => {
+    await api.delete(`/payroll/adjustments/${id}`)
+  },
+
   getReport: async (params: {
     start_date: string
     end_date: string
