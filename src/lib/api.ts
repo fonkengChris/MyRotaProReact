@@ -39,6 +39,7 @@ import { KeyWorkerAccess, KeyWorkerAccessResponse,
   ServiceUser,
   ServiceUserFormData,
   KeyWorkerCaseloadEntry,
+  ShiftHandover,
 } from '@/types'
 import toast from 'react-hot-toast';
 import { getAppConfig, isDebugMode } from './env';
@@ -367,6 +368,12 @@ export const shiftsApi = {
 
   getById: async (id: string): Promise<Shift> => {
     const response = await api.get<Shift>(`/shifts/${id}`)
+    return response.data
+  },
+
+  /** Who the viewer takes this shift over from (previous) and hands over to (next). */
+  getHandover: async (id: string): Promise<ShiftHandover> => {
+    const response = await api.get<ShiftHandover>(`/shifts/${id}/handover`)
     return response.data
   },
 

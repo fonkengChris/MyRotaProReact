@@ -9,10 +9,22 @@ import {
   CalendarIcon,
   ClockIcon,
   MapPinIcon,
+  ArrowLeftCircleIcon,
+  ArrowRightCircleIcon,
+  ChevronDownIcon,
 } from '@heroicons/react/24/outline'
 import PageHeader from '@/components/common/PageHeader'
 import WeekNavigator from '@/components/common/WeekNavigator'
 import ClockInOutCard from '@/components/ClockInOutCard'
+import ShiftHandoverModal, { HandoverDirection } from '@/components/ShiftHandoverModal'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { shiftsApi, homesApi, servicesApi } from '@/lib/api'
 import { format, addWeeks, subWeeks, startOfWeek, endOfWeek, addDays } from 'date-fns'
 import { extractUserDefaultHomeId, Location, Shift, StaffAssignment, extractServiceId, extractServiceName, formatShiftTypeLabel } from '@/types'
@@ -44,6 +56,9 @@ const MySchedule: React.FC = () => {
 
   // Which shift's clock-in/out card is currently open (null = card hidden).
   const [openCardShiftId, setOpenCardShiftId] = useState<string | null>(null)
+
+  // Handover popup: which shift, and whether we're looking back (previous) or ahead (next).
+  const [handover, setHandover] = useState<{ shift: Shift; direction: HandoverDirection } | null>(null)
 
   // Tick so clock-in buttons enable/disable as their windows open and close.
   const [now, setNow] = useState(() => new Date())
@@ -294,6 +309,14 @@ const MySchedule: React.FC = () => {
                                 key={shift.id}
                                 className="bg-gradient-to-br from-primary-100 to-primary-200 border-2 border-primary-300 rounded-xl p-4 shadow-sm hover:shadow-lg hover:border-primary-400 transition-all duration-300 transform hover:-translate-y-1 dark:from-primary-950/40 dark:to-primary-900/30 dark:border-primary-700 dark:hover:border-primary-600"
                               >
+                                {/* Shift details — click for handover options */}
+                                <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  className="block w-full text-left rounded-lg cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                                  aria-label="Shift handover options"
+                                >
                                 {/* Time Header */}
                                 <div className="flex items-center justify-between mb-5">
                                   <div className="flex items-center space-x-3">
@@ -354,8 +377,12 @@ const MySchedule: React.FC = () => {
                                   </div>
                                 )}
                                 
-                                {/* Shift Type Badge */}
-                                <div className="flex justify-end pt-2">
+                                {/* Shift Type Badge + handover hint */}
+                                <div className="flex items-center justify-between pt-2">
+                                  <span className="flex items-center gap-1 text-xs font-medium text-primary-700">
+                                    Handover
+                                    <ChevronDownIcon className="h-3.5 w-3.5" />
+                                  </span>
                                   <Badge
                                     variant="secondary"
                                     className="text-xs px-3 py-1.5 bg-gradient-to-r from-primary-100 to-primary-200 text-primary-800 border border-primary-300 font-medium"
@@ -363,6 +390,21 @@ const MySchedule: React.FC = () => {
                                     {formatShiftTypeLabel(shift.shift_type)}
                                   </Badge>
                                 </div>
+                                </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-56">
+                                  <DropdownMenuLabel>Shift handover</DropdownMenuLabel>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => setHandover({ shift, direction: 'previous' })}>
+                                    <ArrowLeftCircleIcon />
+                                    Taking over from
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setHandover({ shift, direction: 'next' })}>
+                                    <ArrowRightCircleIcon />
+                                    Handing over to
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                                </DropdownMenu>
 
                                 {/* Clock in / out — reveals the ClockInOutCard for this shift */}
                                 <div className="pt-4">
@@ -420,6 +462,14 @@ const MySchedule: React.FC = () => {
             )}
         </CardContent>
       </Card>
+
+      {handover && (
+        <ShiftHandoverModal
+          shift={handover.shift}
+          direction={handover.direction}
+          onClose={() => setHandover(null)}
+        />
+      )}
 
       {/* Summary Stats */}
       {myShifts.length > 0 && (

@@ -348,6 +348,23 @@ export function isOneToOneShift(shift: Pick<Shift, 'shift_type'> | null | undefi
   return shift?.shift_type === 'one_to_one'
 }
 
+export interface HandoverStaff {
+  id: string
+  name: string
+  phone: string | null
+  is_you: boolean
+}
+
+export interface HandoverSide {
+  shifts: Array<Pick<Shift, 'id' | 'date' | 'start_time' | 'end_time' | 'shift_type'>>
+  staff: HandoverStaff[]
+}
+
+export interface ShiftHandover {
+  previous: HandoverSide
+  next: HandoverSide
+}
+
 export interface StaffAssignment {
   user_id: string
   status: AssignmentStatus
