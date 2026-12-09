@@ -24,6 +24,7 @@ import toast from 'react-hot-toast'
 import { Timetable, TimetableCreateRequest, timetableStatusLabel, isEditableTimetableDraft } from '@/types'
 import TimetableCreateModal from '@/components/TimetableCreateModal'
 import TimetableViewModal from '@/components/TimetableViewModal'
+import OutreachPdfModal from '@/components/OutreachPdfModal'
 
 const Timetables: React.FC = () => {
   const { user, isLoading: authLoading } = useAuth()
@@ -34,6 +35,7 @@ const Timetables: React.FC = () => {
   // Modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
+  const [isOutreachPdfOpen, setIsOutreachPdfOpen] = useState(false)
   const [selectedTimetable, setSelectedTimetable] = useState<Timetable | null>(null)
   /** Optimistically hidden while deleting rotas + timetable; restored on error only */
   const [hiddenTimetableIds, setHiddenTimetableIds] = useState<Set<string>>(() => new Set())
@@ -433,6 +435,17 @@ const Timetables: React.FC = () => {
             <ArrowPathIcon className="h-4 w-4 mr-2" />
             Refresh
           </Button>
+
+          {user?.role === 'admin' && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsOutreachPdfOpen(true)}
+            >
+              <DocumentArrowDownIcon className="h-4 w-4 mr-2" />
+              Outreach PDF
+            </Button>
+          )}
           
           {permissions.canManageRotas && (
             <Button
@@ -732,6 +745,8 @@ const Timetables: React.FC = () => {
           onDiscardDraft={handleDiscardDraft}
         />
       )}
+
+      {isOutreachPdfOpen && <OutreachPdfModal onClose={() => setIsOutreachPdfOpen(false)} />}
     </div>
   )
 }
