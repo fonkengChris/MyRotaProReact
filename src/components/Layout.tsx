@@ -27,6 +27,7 @@ import {
   HomeModernIcon,
   AdjustmentsHorizontalIcon,
   ShieldCheckIcon,
+  IdentificationIcon,
 } from '@heroicons/react/24/outline'
 
 interface LayoutProps {
@@ -49,6 +50,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       : [{ name: 'Profile', href: '/profile', icon: UserCircleIcon, current: location.pathname === '/profile' }]
     ),
     ...(permissions.canViewRotas ? [{ name: 'Rota', href: '/rota', icon: TableCellsIcon, current: location.pathname.startsWith('/rota') }] : []),
+    ...(permissions.isManagement ? [{ name: 'Key Worker Rota', href: '/key-worker-rota', icon: IdentificationIcon, current: location.pathname.startsWith('/key-worker-rota') }] : []),
     ...(permissions.canViewWeeklySchedules ? [{ name: 'Weekly Schedules', href: '/weekly-schedules', icon: QueueListIcon, current: location.pathname === '/weekly-schedules' }] : []),
     ...(permissions.isAdmin ? [{ name: 'Timetables', href: '/timetables', icon: ClipboardDocumentListIcon, current: location.pathname === '/timetables' }] : []),
     ...(permissions.isAdmin ? [{ name: 'AI Solver Rules', href: '/solver-settings', icon: AdjustmentsHorizontalIcon, current: location.pathname === '/solver-settings' }] : []),

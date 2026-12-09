@@ -27,7 +27,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { shiftsApi, homesApi, servicesApi } from '@/lib/api'
 import { format, addWeeks, subWeeks, startOfWeek, endOfWeek, addDays } from 'date-fns'
-import { extractUserDefaultHomeId, Location, Shift, StaffAssignment, extractServiceId, extractServiceName, formatShiftTypeLabel } from '@/types'
+import { extractUserDefaultHomeId, Location, Shift, StaffAssignment, extractServiceId, extractServiceName, formatShiftTypeLabel, isKeyWorkerShift } from '@/types'
+import KeyWorkerVisitsStrip from '@/components/KeyWorkerVisitsStrip'
 import { computeShiftPaidWithBreaks } from '@/lib/shiftHours'
 
 // How early (minutes) staff may clock in — mirrors ClockInOutCard / server EARLY_CLOCK_IN_MINUTES.
@@ -233,6 +234,9 @@ const MySchedule: React.FC = () => {
         subLabel={`${format(currentWeekStart, 'EEEE, MMMM d')} to ${format(currentWeekEnd, 'EEEE, MMMM d, yyyy')}`}
       />
 
+      {/* Key workers coming in to the viewer's homes (key workers see every home) */}
+      <KeyWorkerVisitsStrip weekStart={currentWeekStart} showHome />
+
       {/* Weekly Schedule Grid */}
       <Card className="overflow-hidden">
         <CardHeader className="pb-4">
@@ -387,7 +391,7 @@ const MySchedule: React.FC = () => {
                                     variant="secondary"
                                     className="text-xs px-3 py-1.5 bg-gradient-to-r from-primary-100 to-primary-200 text-primary-800 border border-primary-300 font-medium"
                                   >
-                                    {formatShiftTypeLabel(shift.shift_type)}
+                                    {isKeyWorkerShift(shift) ? 'Key worker visit' : formatShiftTypeLabel(shift.shift_type)}
                                   </Badge>
                                 </div>
                                 </button>

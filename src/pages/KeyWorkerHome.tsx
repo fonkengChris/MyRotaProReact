@@ -17,6 +17,7 @@ import {
   UsersIcon,
   ChatBubbleLeftRightIcon,
   ArrowRightIcon,
+  IdentificationIcon,
 } from '@heroicons/react/24/outline'
 import { useAuth, usePermissions } from '@/hooks/useAuth'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/Card'
@@ -24,12 +25,14 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageHeader from '@/components/common/PageHeader'
 import ContactList from '@/components/common/ContactList'
 import ChecklistSection from '@/components/common/ChecklistSection'
-import { organizationSettingsApi, serviceUsersApi } from '@/lib/api'
+import { homesApi, organizationSettingsApi, serviceUsersApi, shiftsApi } from '@/lib/api'
+import { addDays, format, startOfWeek } from 'date-fns'
 
 type TaskPeriod = 'daily' | 'weekly' | 'monthly'
 
 const QUICK_LINKS = [
   { label: 'Rota', href: '/rota', icon: TableCellsIcon },
+  { label: 'Key Worker Rota', href: '/key-worker-rota', icon: IdentificationIcon },
   { label: 'Staff', href: '/staff', icon: UsersIcon },
   { label: 'My Service Users', href: '/service-users', icon: HeartIcon },
   { label: 'Messages', href: '/messages', icon: ChatBubbleLeftRightIcon },
@@ -53,6 +56,25 @@ const KeyWorkerHome: React.FC = () => {
   const { data: caseload = [], isLoading: caseloadLoading } = useQuery({
     queryKey: ['serviceUsers', 'my-caseload'],
     queryFn: () => serviceUsersApi.getMyCaseload(),
+  })
+
+  // The key worker's own published visits this week (key worker rota).
+  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 })
+  const { data: myVisits = [] } = useQuery({
+    queryKey: ['shifts', 'my-key-worker-visits', format(weekStart, 'yyyy-MM-dd'), user?.id],
+    queryFn: () => shiftsApi.getAll({
+      user_id: user?.id,
+      kind: 'key_worker',
+      start_date: format(weekStart, 'yyyy-MM-dd'),
+      end_date: format(addDays(weekStart, 6), 'yyyy-MM-dd'),
+    }),
+    enabled: !!user?.id,
+    select: (data) => (Array.isArray(data) ? data : []).sort((a, b) => `${a.date}${a.start_time}`.localeCompare(`${b.date}${b.start_time}`)),
+  })
+  const { data: homeNames = {} } = useQuery({
+    queryKey: ['homes'],
+    queryFn: () => homesApi.getAll(),
+    select: (homes) => Object.fromEntries((Array.isArray(homes) ? homes : []).map((h) => [h.id, h.name])) as Record<string, string>,
   })
 
   const [openSections, setOpenSections] = useState<Record<TaskPeriod, boolean>>({
@@ -107,6 +129,39 @@ const KeyWorkerHome: React.FC = () => {
           </Link>
         ))}
       </div>
+
+      {/* This week's visits from the key worker rota */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <IdentificationIcon className="h-5 w-5 text-primary-600 dark:text-primary-400" />
+            My visits this week
+          </CardTitle>
+          <CardDescription>From the key worker rota. Clock in and out from My Schedule.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {myVisits.length === 0 ? (
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">No visits scheduled this week.</p>
+          ) : (
+            <ul className="divide-y divide-neutral-200 dark:divide-neutral-700">
+              {myVisits.map((visit) => {
+                const homeId = typeof visit.home_id === 'string' ? visit.home_id : visit.home_id.id
+                const forWhom = (visit.service_user_ids || [])
+                  .map((su) => (typeof su === 'string' ? null : su.name))
+                  .filter(Boolean)
+                return (
+                  <li key={visit.id} className="py-2 flex flex-wrap items-baseline gap-x-3 text-sm">
+                    <span className="font-medium text-neutral-900 dark:text-neutral-100 w-24">{format(new Date(`${visit.date}T00:00:00`), 'EEE d MMM')}</span>
+                    <span className="tabular-nums text-neutral-700 dark:text-neutral-300">{visit.start_time}–{visit.end_time}</span>
+                    <span className="text-neutral-700 dark:text-neutral-300">{homeNames[homeId] || 'Home'}</span>
+                    {forWhom.length > 0 && <span className="text-neutral-500">for {forWhom.join(', ')}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Task prompts */}

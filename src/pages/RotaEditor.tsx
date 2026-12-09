@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import KeyWorkerVisitsStrip from '@/components/KeyWorkerVisitsStrip'
 import { useAuth, usePermissions } from '@/hooks/useAuth'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
@@ -133,6 +134,7 @@ const RotaEditor: React.FC = () => {
     queryKey: ['shifts', 'week', format(currentWeekStart, 'yyyy-MM-dd'), selectedHomeId],
     queryFn: () => shiftsApi.getAll({
       include_drafts: true,
+      rota: 'staff', // key worker visits live on their own rota (/key-worker-rota)
       home_id: ensureStringHomeId(selectedHomeId),
       start_date: format(currentWeekStart, 'yyyy-MM-dd'),
       end_date: format(currentWeekEnd, 'yyyy-MM-dd')
@@ -147,6 +149,7 @@ const RotaEditor: React.FC = () => {
     queryKey: ['shifts', 'week', format(currentWeekStart, 'yyyy-MM-dd'), 'all-homes'],
     queryFn: () => shiftsApi.getAll({
       include_drafts: true,
+      rota: 'staff',
       start_date: format(currentWeekStart, 'yyyy-MM-dd'),
       end_date: format(currentWeekEnd, 'yyyy-MM-dd')
     }),
@@ -454,6 +457,7 @@ const RotaEditor: React.FC = () => {
     try {
       const existing = await shiftsApi.getAll({
       include_drafts: true,
+        rota: 'staff',
         home_id: homeId,
         start_date: sorted[0],
         end_date: sorted[sorted.length - 1]
@@ -1153,6 +1157,11 @@ const RotaEditor: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent>
+            {selectedHomeId && selectedHomeId !== 'null' && (
+              <div className="mb-4">
+                <KeyWorkerVisitsStrip weekStart={currentWeekStart} homeId={ensureStringHomeId(selectedHomeId)} />
+              </div>
+            )}
             {shifts.length > 0 && staff.length > 0 && services.length > 0 && user ? (
               <RotaGrid
                 weekStart={currentWeekStart}

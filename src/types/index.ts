@@ -315,6 +315,10 @@ export interface Shift {
   shift_type: ShiftType
   /** Only on `one_to_one` shifts; populated with the name by list/detail endpoints. */
   service_user_id?: string | { _id?: string; id?: string; name: string } | null
+  /** Which rota: 'staff' (default, the home rota) or 'key_worker' (a key worker's visit). */
+  rota?: ShiftRota
+  /** Key worker visits only: optional service users the visit is for (populated on rota reads). */
+  service_user_ids?: Array<string | { _id?: string; id?: string; name: string }>
   required_staff_count: number
   assigned_staff: StaffAssignment[]
   is_urgent: boolean
@@ -342,6 +346,73 @@ export function shiftServiceUserId(shift: Pick<Shift, 'service_user_id'>): strin
 export function shiftServiceUserName(shift: Pick<Shift, 'service_user_id'>): string | null {
   const su = shift.service_user_id
   return su && typeof su === 'object' ? su.name : null
+}
+
+export type ShiftRota = 'staff' | 'key_worker'
+
+/** Key worker rota shift (a key worker's visit), kept out of home staffing. */
+export function isKeyWorkerShift(shift: Pick<Shift, 'rota'> | null | undefined): boolean {
+  return shift?.rota === 'key_worker'
+}
+
+export type KeyWorkerPatternShiftType = 'morning' | 'day' | 'afternoon' | 'evening' | 'night-wake' | 'night-sleep' | 'night' | 'long_day' | 'split'
+
+/** One repeating visit in a key worker's weekly pattern. weekday: 1 = Monday ... 7 = Sunday. */
+export interface KeyWorkerPatternEntry {
+  _id?: string
+  weekday: number
+  home_id: string
+  service_id?: string | null
+  start_time: string
+  end_time: string
+  shift_type: KeyWorkerPatternShiftType
+  service_user_ids: string[]
+  notes?: string
+}
+
+export interface KeyWorkerPattern {
+  user_id: string
+  entries: KeyWorkerPatternEntry[]
+  effective_from: string | null
+  effective_to: string | null
+  is_active: boolean
+}
+
+export interface KeyWorkerPatternRow {
+  user: { _id: string; name: string; email: string }
+  pattern: KeyWorkerPattern
+}
+
+/** Key worker rota shift as returned by GET /key-worker-rota/week (relations populated). */
+export interface KeyWorkerRotaShift extends Omit<Shift, 'home_id' | 'assigned_staff' | 'service_user_ids'> {
+  _id: string
+  home_id: { _id: string; id?: string; name: string; service_type?: string }
+  service_user_ids: Array<{ _id: string; id?: string; name: string }>
+  assigned_staff: Array<Omit<StaffAssignment, 'user_id'> & { user_id: { _id: string; id?: string; name: string } | null }>
+}
+
+export interface KeyWorkerRotaWeek {
+  start: string
+  end: string
+  has_drafts: boolean
+  shifts: KeyWorkerRotaShift[]
+}
+
+/** A published key worker visit, as shown to staff at the home. */
+export interface KeyWorkerVisit {
+  shift_id: string
+  date: string
+  start_time: string
+  end_time: string
+  home_id: string
+  home_name: string
+  key_worker_id: string
+  key_worker_name: string
+}
+
+export interface ApplyKeyWorkerPatternsResult {
+  shifts_created: number
+  skipped: Array<{ user_id: string; date: string; reason: string }>
 }
 
 export function isOneToOneShift(shift: Pick<Shift, 'shift_type'> | null | undefined): boolean {

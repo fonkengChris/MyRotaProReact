@@ -29,6 +29,7 @@ import UserTimetables from '@/pages/UserTimetables'
 import Messages from '@/pages/Messages'
 import ThemeShowcase from '@/pages/ThemeShowcase'
 import KeyWorkerAccess from '@/pages/KeyWorkerAccess'
+import KeyWorkerRota from '@/pages/KeyWorkerRota'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 
 // Restricts management-only pages (dashboard, staff, rota, etc.) to admins and
@@ -111,6 +112,7 @@ function App() {
           {/* Management-only pages */}
           <Route path="/dashboard" element={<RequireManagement><Dashboard /></RequireManagement>} />
           <Route path="/rota/:weekStart?" element={<RequireManagement><RequirePermission allowed={permissions.canViewRotas} fallback={landingPath(permissions)}><RotaEditor /></RequirePermission></RequireManagement>} />
+          <Route path="/key-worker-rota/:weekStart?" element={<RequireManagement><KeyWorkerRota /></RequireManagement>} />
           <Route path="/weekly-schedules" element={<RequireManagement><RequirePermission allowed={permissions.canViewWeeklySchedules} fallback={landingPath(permissions)}><WeeklySchedules /></RequirePermission></RequireManagement>} />
           <Route path="/timetables" element={<RequireAdmin><Timetables /></RequireAdmin>} />
           <Route path="/solver-settings" element={<RequireAdmin><SolverSettings /></RequireAdmin>} />

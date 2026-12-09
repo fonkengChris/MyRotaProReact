@@ -76,7 +76,7 @@ const CopyWeekModal: React.FC<CopyWeekModalProps> = ({ homeId, homeName, weekSta
   const { data: rangeShifts, isLoading, isError } = useQuery({
     queryKey: ['shifts', 'copy-week', homeId, rangeStart],
     queryFn: () =>
-      shiftsApi.getAll({ home_id: homeId, start_date: rangeStart, end_date: rangeEnd, include_drafts: true }),
+      shiftsApi.getAll({ home_id: homeId, start_date: rangeStart, end_date: rangeEnd, include_drafts: true, rota: 'staff' }),
   })
 
   // What each week in range holds, keyed by its Monday.

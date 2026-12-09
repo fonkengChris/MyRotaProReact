@@ -1,5 +1,10 @@
 import axios, { AxiosResponse } from 'axios'
-import { KeyWorkerAccess, KeyWorkerAccessResponse, 
+import { KeyWorkerAccess, KeyWorkerAccessResponse,
+  KeyWorkerPattern,
+  KeyWorkerPatternRow,
+  KeyWorkerRotaWeek,
+  KeyWorkerVisit,
+  ApplyKeyWorkerPatternsResult,
   User,
   LoginCredentials,
   CreateUserData,
@@ -231,6 +236,45 @@ export const organizationSettingsApi = {
   },
 }
 
+// Key worker rota: key workers' visits to homes, separate from the staff rota (admins manage)
+export const keyWorkerRotaApi = {
+  getPatterns: async (): Promise<KeyWorkerPatternRow[]> => {
+    const response = await api.get<KeyWorkerPatternRow[]>('/key-worker-rota/patterns')
+    return response.data
+  },
+
+  savePattern: async (userId: string, pattern: Omit<KeyWorkerPattern, 'user_id'>): Promise<KeyWorkerPattern> => {
+    const response = await api.put<KeyWorkerPattern>(`/key-worker-rota/patterns/${userId}`, pattern)
+    return response.data
+  },
+
+  getWeek: async (start: string, homeId?: string): Promise<KeyWorkerRotaWeek> => {
+    const response = await api.get<KeyWorkerRotaWeek>('/key-worker-rota/week', { params: { start, home_id: homeId } })
+    return response.data
+  },
+
+  /** Published visits for a week, limited server-side to the viewer's homes. */
+  getVisits: async (start: string, homeId?: string): Promise<KeyWorkerVisit[]> => {
+    const response = await api.get<KeyWorkerVisit[]>('/key-worker-rota/visits', { params: { start, home_id: homeId } })
+    return response.data
+  },
+
+  applyPatterns: async (weekStart: string, userId?: string): Promise<ApplyKeyWorkerPatternsResult> => {
+    const response = await api.post<ApplyKeyWorkerPatternsResult>('/key-worker-rota/week/apply-patterns', { week_start: weekStart, user_id: userId })
+    return response.data
+  },
+
+  publishWeek: async (weekStart: string): Promise<{ assignments_published: number }> => {
+    const response = await api.post<{ assignments_published: number }>('/key-worker-rota/week/publish', { week_start: weekStart })
+    return response.data
+  },
+
+  discardWeek: async (weekStart: string): Promise<{ assignments_discarded: number }> => {
+    const response = await api.post<{ assignments_discarded: number }>('/key-worker-rota/week/discard', { week_start: weekStart })
+    return response.data
+  },
+}
+
 // Key worker access: what key workers can reach, set by admins
 export const keyWorkerAccessApi = {
   get: async (): Promise<KeyWorkerAccessResponse> => {
@@ -357,8 +401,10 @@ export const shiftsApi = {
     end_date?: string
     user_id?: string
     service_user_id?: string
-    /** `one_to_one` → only 1-to-1 shifts; `background` → everything else. */
-    kind?: 'background' | 'one_to_one'
+    /** `one_to_one` → only 1-to-1 shifts; `background` → staff-rota non-1:1; `key_worker` → key worker visits. */
+    kind?: 'background' | 'one_to_one' | 'key_worker'
+    /** `staff` → the home rota (excludes key worker visits); `key_worker` → key worker visits only. */
+    rota?: 'staff' | 'key_worker'
     /** Include draft (unpublished) assignments; honoured for rota editors only. */
     include_drafts?: boolean
   }): Promise<Shift[]> => {
