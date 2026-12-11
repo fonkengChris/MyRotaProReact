@@ -161,7 +161,8 @@ const RotaEditor: React.FC = () => {
   const { data: staff = [], isLoading: staffLoading } = useQuery({
     queryKey: ['staff', selectedHomeId],
     queryFn: () => usersApi.getAll({ 
-      home_id: ensureStringHomeId(selectedHomeId)
+      home_id: ensureStringHomeId(selectedHomeId),
+      include_key_workers: true // key workers can work in every home
     }),
     enabled: !!user && !!selectedHomeId && selectedHomeId !== 'null' && ['admin', 'key_worker', 'senior_staff'].includes(user.role),
     select: (data) => Array.isArray(data) ? data : []

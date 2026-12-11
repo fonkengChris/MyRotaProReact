@@ -56,7 +56,7 @@ const ShiftSelection: React.FC = () => {
         return String(home.home_id)
       }) || []
       
-      if (userHomeIds.length === 0) return []
+      if (userHomeIds.length === 0 && user.role !== 'key_worker') return []
       
       // Use the new available shifts API
       return await shiftsApi.getAvailable({
@@ -66,7 +66,8 @@ const ShiftSelection: React.FC = () => {
         home_ids: userHomeIds.join(',')
       })
     },
-    enabled: !!user && user.homes && user.homes.length > 0,
+    // Key workers can work in every home (the server ignores their own homes).
+    enabled: !!user && (user.role === 'key_worker' || (!!user.homes && user.homes.length > 0)),
     select: (data) => Array.isArray(data) ? data : []
   })
 

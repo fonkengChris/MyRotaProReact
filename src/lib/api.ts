@@ -784,6 +784,8 @@ export const usersApi = {
     home_id?: string
     role?: string
     is_active?: boolean
+    /** With home_id: also list every key worker (they can work in all homes). */
+    include_key_workers?: boolean
   }): Promise<User[]> => {
     const response = await api.get<User[]>('/users', { params })
     return response.data

@@ -40,7 +40,8 @@ const AvailableShiftsNotification: React.FC = () => {
         home_ids: userHomeIds.join(',')
       })
     },
-    enabled: !!user && user.homes && user.homes.length > 0,
+    // Key workers can work in every home (the server ignores their own homes).
+    enabled: !!user && (user.role === 'key_worker' || (!!user.homes && user.homes.length > 0)),
     select: (data) => Array.isArray(data) ? data : [],
     refetchInterval: 30000, // Check every 30 seconds
     refetchOnWindowFocus: true

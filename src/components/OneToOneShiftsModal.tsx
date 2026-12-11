@@ -74,7 +74,7 @@ const OneToOneShiftsModal: React.FC<OneToOneShiftsModalProps> = ({ isOpen, onClo
 
   const { data: staff = [] } = useQuery({
     queryKey: ['users', 'home', homeId, 'active'],
-    queryFn: () => usersApi.getAll({ home_id: homeId, is_active: true }),
+    queryFn: () => usersApi.getAll({ home_id: homeId, is_active: true, include_key_workers: true }),
     enabled: isOpen && !!homeId,
     select: (data) => (Array.isArray(data) ? data.filter((u) => u.role !== 'admin') : []),
   })
