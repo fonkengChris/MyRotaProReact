@@ -1133,6 +1133,12 @@ export const timetablesApi = {
     return response.data;
   },
 
+  // Unarchive timetable (back to published/generated; re-synced with the live rota)
+  unarchive: async (id: string): Promise<Timetable> => {
+    const response = await api.post(`/timetables/${id}/unarchive`);
+    return response.data;
+  },
+
   // Get timetable summary
   getSummary: async (id: string): Promise<any> => {
     const response = await api.get(`/timetables/${id}/summary`);

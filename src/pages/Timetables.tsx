@@ -179,6 +179,17 @@ const Timetables: React.FC = () => {
     }
   }
 
+  // Handle unarchive timetable
+  const handleUnarchiveTimetable = async (timetable: Timetable) => {
+    try {
+      const restored = await timetablesApi.unarchive(timetable.id)
+      toast.success(`Timetable restored as ${timetableStatusLabel(restored).toLowerCase()}`)
+      queryClient.invalidateQueries({ queryKey: ['timetables'] })
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to unarchive timetable')
+    }
+  }
+
   // Handle delete timetable (server also deletes linked Shift rows from the snapshot)
   const handleDeleteTimetable = async (timetable: Timetable) => {
     if (
@@ -671,6 +682,16 @@ const Timetables: React.FC = () => {
                               onClick={() => handleArchiveTimetable(timetable)}
                             >
                               Archive
+                            </Button>
+                          )}
+
+                          {timetable.status === 'archived' && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleUnarchiveTimetable(timetable)}
+                            >
+                              Unarchive
                             </Button>
                           )}
 
