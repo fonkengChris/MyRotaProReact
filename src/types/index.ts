@@ -1115,6 +1115,10 @@ export interface PayrollRecord {
   // Hours paid for 1-to-1 shifts outside the staff member's background shifts
   // (already included in day_hours).
   one_to_one_hours?: number
+  // Paid hours worked on Christmas Day / New Year's Day (already in day/night hours)
+  // and the extra pay they earn for being paid at double time (already in gross_pay).
+  holiday_hours?: number
+  holiday_premium?: number
   // Final mode only: flat GBP total of manual adjustments (already in gross_pay).
   // Their hours/nights/leave days are already folded into the fields above.
   adjustment_amount?: number
@@ -1160,6 +1164,8 @@ export interface PayrollReportResponse {
     total_gross_pay?: number
     total_needs_review?: number
     total_one_to_one_hours?: number
+    total_holiday_hours?: number
+    total_holiday_premium?: number
     total_adjustment_amount?: number
     total_adjustments?: number
   }

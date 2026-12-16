@@ -401,6 +401,12 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
                       >
                         1-to-1 Hrs
                       </th>
+                      <th
+                        className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide"
+                        title="Christmas Day and New Year's Day hours are paid at double time. This is the extra pay on top of the normal rate (the hours are already in Day/Night Hrs)."
+                      >
+                        Holiday 2x
+                      </th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Sleep Nights</th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Sleep-in Pay</th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-neutral-700 uppercase tracking-wide">Leave Pay</th>
@@ -443,6 +449,18 @@ const PayrollManagement: React.FC<PayrollManagementProps> = ({ homeId, userRole 
                         <td className="px-4 py-3 text-sm text-neutral-900 text-right">{asNumber(row.day_hours).toFixed(1)}</td>
                         <td className="px-4 py-3 text-sm text-neutral-900 text-right">{asNumber(row.night_hours).toFixed(1)}</td>
                         <td className="px-4 py-3 text-sm text-neutral-700 text-right">{asNumber(row.one_to_one_hours).toFixed(1)}</td>
+                        <td className="px-4 py-3 text-sm text-neutral-900 text-right">
+                          {asNumber(row.holiday_hours) > 0 ? (
+                            <>
+                              {money(asNumber(row.holiday_premium))}
+                              <span className="block text-xs text-neutral-500">
+                                {asNumber(row.holiday_hours).toFixed(1)} hrs
+                              </span>
+                            </>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-sm text-neutral-900 text-right">{asNumber(row.sleep_night_shifts)}</td>
                         <td className="px-4 py-3 text-sm text-neutral-900 text-right">{money(asNumber(row.sleep_in_pay))}</td>
                         <td className="px-4 py-3 text-sm text-neutral-900 text-right">
