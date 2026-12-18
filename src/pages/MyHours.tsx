@@ -5,6 +5,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
+import Button from '@/components/ui/Button'
 import {
   ClockIcon,
   CurrencyDollarIcon,
@@ -12,6 +13,7 @@ import {
   ExclamationTriangleIcon,
   MoonIcon,
   CheckBadgeIcon,
+  ChevronDownIcon,
 } from '@heroicons/react/24/outline'
 import { shiftsApi, overtimeApi, homesApi } from '@/lib/api'
 import { format, startOfWeek, endOfWeek, addWeeks, subWeeks } from 'date-fns'
@@ -66,6 +68,8 @@ const LEAVE_HOURS_PER_DAY = 7.5
 
 const gbp = (n: number) => `£${n.toFixed(2)}`
 
+const EARNINGS_GUIDE_KEY = 'myHours.earningsGuide'
+
 /** Step-by-step guide to turning this page's figures into earnings, with an estimate. */
 const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ paidHours, sleepNights }) => {
   const [rateInput, setRateInput] = useState('')
@@ -74,15 +78,51 @@ const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ p
   const hoursPay = hasRate ? paidHours * rate : 0
   const sleepPay = sleepNights * SLEEP_NIGHT_ALLOWANCE_GBP
 
+  // Shown by default; the viewer's choice is remembered on this device.
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(EARNINGS_GUIDE_KEY) !== 'hidden'
+    } catch {
+      return true
+    }
+  })
+  const toggle = () => {
+    setOpen((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(EARNINGS_GUIDE_KEY, next ? 'shown' : 'hidden')
+      } catch {
+        /* storage unavailable: the toggle still works for this visit */
+      }
+      return next
+    })
+  }
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>How to calculate your earnings</CardTitle>
-        <CardDescription>
-          Use the figures on this page to work out roughly what you will be paid for the week
-        </CardDescription>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle>How to calculate your earnings</CardTitle>
+            <CardDescription>
+              Use the figures on this page to work out roughly what you will be paid for the week
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={toggle}
+            aria-expanded={open}
+            aria-controls="earnings-guide-content"
+            className="shrink-0 gap-1"
+          >
+            {open ? 'Hide' : 'Show'}
+            <ChevronDownIcon className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </Button>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-5">
+      {open && (
+      <CardContent id="earnings-guide-content" className="space-y-5">
         <ol className="list-decimal pl-5 space-y-3 text-sm text-neutral-700 dark:text-neutral-300">
           <li>
             <span className="font-medium text-neutral-950 dark:text-neutral-100">Start with your Paid hours.</span>{' '}
@@ -161,6 +201,7 @@ const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ p
           a payroll correction or uses a different sleep-in rate.
         </p>
       </CardContent>
+      )}
     </Card>
   )
 }
