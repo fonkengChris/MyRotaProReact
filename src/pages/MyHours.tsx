@@ -78,12 +78,12 @@ const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ p
   const hoursPay = hasRate ? paidHours * rate : 0
   const sleepPay = sleepNights * SLEEP_NIGHT_ALLOWANCE_GBP
 
-  // Shown by default; the viewer's choice is remembered on this device.
+  // Hidden by default; the viewer's choice is remembered on this device.
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(EARNINGS_GUIDE_KEY) !== 'hidden'
+      return localStorage.getItem(EARNINGS_GUIDE_KEY) === 'shown'
     } catch {
-      return true
+      return false
     }
   })
   const toggle = () => {
@@ -123,33 +123,21 @@ const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ p
       </CardHeader>
       {open && (
       <CardContent id="earnings-guide-content" className="space-y-5">
-        <ol className="list-decimal pl-5 space-y-3 text-sm text-neutral-700 dark:text-neutral-300">
+        <ol className="list-decimal pl-5 space-y-2 text-sm text-neutral-700 dark:text-neutral-300">
           <li>
-            <span className="font-medium text-neutral-950 dark:text-neutral-100">Start with your Paid hours.</span>{' '}
-            This is the green <em>Paid hours</em> figure above. Sleep-in time and break deductions are
-            already taken off, and approved overtime is already added. Pending or denied overtime is not
-            included.
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">Paid hours × your hourly rate.</span>{' '}
+            Breaks and sleep-in are already removed; approved overtime is included.
           </li>
           <li>
-            <span className="font-medium text-neutral-950 dark:text-neutral-100">Multiply by your hourly rate.</span>{' '}
-            Paid hours × your hourly rate = your pay for hours worked. Your rate is the one on your
-            contract. If you are not sure what it is, ask your manager.
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">+ {gbp(SLEEP_NIGHT_ALLOWANCE_GBP)} per sleep night.</span>
           </li>
           <li>
-            <span className="font-medium text-neutral-950 dark:text-neutral-100">Add the sleep-in allowance.</span>{' '}
-            Each sleeping night earns a flat allowance (standard {gbp(SLEEP_NIGHT_ALLOWANCE_GBP)} per night)
-            instead of an hourly rate. Count it once per <em>Sleep night</em> shown above.
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">+ {LEAVE_HOURS_PER_DAY}h per paid leave day</span>{' '}
+            at your rate. Leave isn't shown on this page; check Availability/Leave.
           </li>
           <li>
-            <span className="font-medium text-neutral-950 dark:text-neutral-100">Add any paid leave.</span>{' '}
-            Each approved paid leave day counts as {LEAVE_HOURS_PER_DAY} hours at your hourly rate.
-            Leave days are not shown on this page, so check them on the Availability/Leave page.
-          </li>
-          <li>
-            <span className="font-medium text-neutral-950 dark:text-neutral-100">Christmas Day and New Year's Day.</span>{' '}
-            Hours worked on 25 December or 1 January are paid at double time. Only the hours that fall
-            on that day are doubled. To include this, add those hours × your rate once more. Sleep-in
-            allowance and leave are not doubled.
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">25 Dec &amp; 1 Jan hours are paid double.</span>{' '}
+            Only hours on the day itself; sleep-in and leave pay aren't doubled.
           </li>
         </ol>
 
@@ -195,10 +183,9 @@ const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ p
         </div>
 
         <p className="text-xs text-neutral-600 dark:text-neutral-400">
-          This is an estimate of gross pay, before tax, National Insurance and pension. Paid hours use
-          your clock-in times once you clock in, and your rostered times before that, so the figure can
-          change during the week. Your payslip is the final figure. It can differ if your manager makes
-          a payroll correction or uses a different sleep-in rate.
+          Estimate of gross pay (before tax, NI and pension). It can change during the week as your
+          clock-in times replace rostered times. Your payslip is the final figure, and can differ if your
+          manager makes a payroll correction or uses a different sleep-in rate.
         </p>
       </CardContent>
       )}
