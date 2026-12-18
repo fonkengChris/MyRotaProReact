@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
+import { Input } from '@/components/ui/Input'
 import {
   ClockIcon,
   CurrencyDollarIcon,
@@ -54,6 +55,114 @@ function formatBreak(hours: number): string {
   const label =
     mins % 60 === 0 ? `${mins / 60} hour${mins === 60 ? '' : 's'}` : `${mins} minutes`
   return `${label} deduction for break`
+}
+
+// Standard flat sleep-in allowance per sleeping night (payroll default; an admin can
+// set a different figure on a payroll run). Keep in step with SLEEP_NIGHT_FLAT_PAY_GBP
+// in MyRotaProNode/routes/payroll.js.
+const SLEEP_NIGHT_ALLOWANCE_GBP = 55
+// Paid hours credited per approved paid leave day (LEAVE_PAID_HOURS_PER_DAY in payroll).
+const LEAVE_HOURS_PER_DAY = 7.5
+
+const gbp = (n: number) => `£${n.toFixed(2)}`
+
+/** Step-by-step guide to turning this page's figures into earnings, with an estimate. */
+const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ paidHours, sleepNights }) => {
+  const [rateInput, setRateInput] = useState('')
+  const rate = Number(rateInput)
+  const hasRate = rateInput.trim() !== '' && Number.isFinite(rate) && rate > 0
+  const hoursPay = hasRate ? paidHours * rate : 0
+  const sleepPay = sleepNights * SLEEP_NIGHT_ALLOWANCE_GBP
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>How to calculate your earnings</CardTitle>
+        <CardDescription>
+          Use the figures on this page to work out roughly what you will be paid for the week
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <ol className="list-decimal pl-5 space-y-3 text-sm text-neutral-700 dark:text-neutral-300">
+          <li>
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">Start with your Paid hours.</span>{' '}
+            This is the green <em>Paid hours</em> figure above. Sleep-in time and break deductions are
+            already taken off, and approved overtime is already added. Pending or denied overtime is not
+            included.
+          </li>
+          <li>
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">Multiply by your hourly rate.</span>{' '}
+            Paid hours × your hourly rate = your pay for hours worked. Your rate is the one on your
+            contract. If you are not sure what it is, ask your manager.
+          </li>
+          <li>
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">Add the sleep-in allowance.</span>{' '}
+            Each sleeping night earns a flat allowance (standard {gbp(SLEEP_NIGHT_ALLOWANCE_GBP)} per night)
+            instead of an hourly rate. Count it once per <em>Sleep night</em> shown above.
+          </li>
+          <li>
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">Add any paid leave.</span>{' '}
+            Each approved paid leave day counts as {LEAVE_HOURS_PER_DAY} hours at your hourly rate.
+            Leave days are not shown on this page, so check them on the Availability/Leave page.
+          </li>
+          <li>
+            <span className="font-medium text-neutral-950 dark:text-neutral-100">Christmas Day and New Year's Day.</span>{' '}
+            Hours worked on 25 December or 1 January are paid at double time. Only the hours that fall
+            on that day are doubled. To include this, add those hours × your rate once more. Sleep-in
+            allowance and leave are not doubled.
+          </li>
+        </ol>
+
+        <div className="rounded-lg border border-neutral-300 bg-neutral-50 dark:bg-neutral-900/40 p-4 text-sm space-y-1">
+          <p className="font-medium text-neutral-950 dark:text-neutral-100">The formula</p>
+          <p className="font-mono text-neutral-700 dark:text-neutral-300 break-words">
+            Earnings = (Paid hours × hourly rate) + (Sleep nights × {gbp(SLEEP_NIGHT_ALLOWANCE_GBP)}) + (Leave
+            days × {LEAVE_HOURS_PER_DAY} × hourly rate) + holiday extra
+          </p>
+          <p className="text-neutral-600 dark:text-neutral-400">
+            Example: 30 paid hours at £12.50 with 2 sleep nights = 30 × £12.50 + 2 × {gbp(SLEEP_NIGHT_ALLOWANCE_GBP)} ={' '}
+            {gbp(30 * 12.5 + 2 * SLEEP_NIGHT_ALLOWANCE_GBP)}.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <p className="text-sm font-medium text-neutral-950 dark:text-neutral-100">Estimate this week</p>
+          <div className="max-w-xs">
+            <Input
+              label="Your hourly rate (£)"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 12.50"
+              value={rateInput}
+              onChange={(e) => setRateInput(e.target.value)}
+            />
+          </div>
+          <div className="text-sm text-neutral-700 dark:text-neutral-300 space-y-1">
+            <p>
+              Hours: {paidHours.toFixed(1)}h × {hasRate ? gbp(rate) : 'your rate'} ={' '}
+              <span className="font-medium">{hasRate ? gbp(hoursPay) : '—'}</span>
+            </p>
+            <p>
+              Sleep-in: {sleepNights} × {gbp(SLEEP_NIGHT_ALLOWANCE_GBP)} ={' '}
+              <span className="font-medium">{gbp(sleepPay)}</span>
+            </p>
+            <p className="text-base font-semibold text-success-700 dark:text-success-300">
+              Estimated total: {hasRate ? gbp(hoursPay + sleepPay) : '—'}
+            </p>
+          </div>
+        </div>
+
+        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+          This is an estimate of gross pay, before tax, National Insurance and pension. Paid hours use
+          your clock-in times once you clock in, and your rostered times before that, so the figure can
+          change during the week. Your payslip is the final figure. It can differ if your manager makes
+          a payroll correction or uses a different sleep-in rate.
+        </p>
+      </CardContent>
+    </Card>
+  )
 }
 
 const MyHours: React.FC = () => {
@@ -296,6 +405,12 @@ const MyHours: React.FC = () => {
           value={`-${paidHoursData.breakDeductions.toFixed(1)}h`}
         />
       </div>
+
+      {/* How to turn the figures above into earnings */}
+      <EarningsGuide
+        paidHours={paidHoursData.paidHours}
+        sleepNights={paidHoursData.totalSleepNights}
+      />
 
       {/* Break Deduction Rules Info */}
       <Card>
