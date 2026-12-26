@@ -69,6 +69,7 @@ const LEAVE_HOURS_PER_DAY = 7.5
 const gbp = (n: number) => `£${n.toFixed(2)}`
 
 const EARNINGS_GUIDE_KEY = 'myHours.earningsGuide'
+const BREAK_RULES_KEY = 'myHours.breakRules'
 
 /** Step-by-step guide to turning this page's figures into earnings, with an estimate. */
 const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ paidHours, sleepNights }) => {
@@ -196,6 +197,26 @@ const EarningsGuide: React.FC<{ paidHours: number; sleepNights: number }> = ({ p
 const MyHours: React.FC = () => {
   const { user, isLoading } = useAuth()
   const [selectedWeek, setSelectedWeek] = useState(() => new Date())
+
+  // Break deduction rules: hidden by default; the choice is remembered on this device.
+  const [breakRulesOpen, setBreakRulesOpen] = useState(() => {
+    try {
+      return localStorage.getItem(BREAK_RULES_KEY) === 'shown'
+    } catch {
+      return false
+    }
+  })
+  const toggleBreakRules = () => {
+    setBreakRulesOpen((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(BREAK_RULES_KEY, next ? 'shown' : 'hidden')
+      } catch {
+        /* storage unavailable: the toggle still works for this visit */
+      }
+      return next
+    })
+  }
 
   const weekStart = startOfWeek(selectedWeek, { weekStartsOn: 1 })
   const weekEnd = endOfWeek(selectedWeek, { weekStartsOn: 1 })
@@ -443,12 +464,28 @@ const MyHours: React.FC = () => {
       {/* Break Deduction Rules Info */}
       <Card>
         <CardHeader>
-          <CardTitle>Break Deduction Rules</CardTitle>
-          <CardDescription>
-            Break deductions set for your home, based on paid work hours per shift
-          </CardDescription>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <CardTitle>Break Deduction Rules</CardTitle>
+              <CardDescription>
+                Break deductions set for your home, based on paid work hours per shift
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleBreakRules}
+              aria-expanded={breakRulesOpen}
+              aria-controls="break-rules-content"
+              className="shrink-0 gap-1"
+            >
+              {breakRulesOpen ? 'Hide' : 'Show'}
+              <ChevronDownIcon className={`h-4 w-4 transition-transform ${breakRulesOpen ? 'rotate-180' : ''}`} />
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent>
+        {breakRulesOpen && (
+        <CardContent id="break-rules-content">
           {homes.length === 0 ? (
             <p className="text-sm text-neutral-600">No home break policy available.</p>
           ) : (
@@ -494,6 +531,7 @@ const MyHours: React.FC = () => {
             </div>
           )}
         </CardContent>
+        )}
       </Card>
 
       {/* Detailed Shift Breakdown */}
