@@ -7,6 +7,7 @@ import { Timetable, timetableStatusLabel, isEditableTimetableDraft } from '@/typ
 import { homesApi, timetablesApi } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import toast from 'react-hot-toast'
+import { timetablePdfWeeks } from '@/lib/timetablePdfWeeks'
 
 interface TimetableViewModalProps {
   isOpen: boolean
@@ -99,10 +100,10 @@ const TimetableViewModal: React.FC<TimetableViewModalProps> = ({
 
   const canDownloadPdf = ['generated', 'published', 'archived'].includes(timetable.status)
 
-  const handleDownloadHomePdf = async (homeId: string, homeLabel: string) => {
+  const handleDownloadHomePdf = async (homeId: string, homeLabel: string, week?: number) => {
     try {
-      toast.loading(`Preparing PDF (${homeLabel})…`)
-      await timetablesApi.downloadHomePdf(timetable.id, homeId)
+      toast.loading(`Preparing PDF (${homeLabel}${week != null ? `, week ${week}` : ''})…`)
+      await timetablesApi.downloadHomePdf(timetable.id, homeId, week)
       toast.dismiss()
       toast.success('PDF downloaded')
     } catch (error: any) {
@@ -441,20 +442,51 @@ const TimetableViewModal: React.FC<TimetableViewModalProps> = ({
                 Download schedule (PDF)
               </h5>
               <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-3">
-                One PDF per home, covering every week in this timetable snapshot.
+                One PDF per home per week, so each week can be printed on its own, or all weeks in one file.
               </p>
-              <div className="flex flex-wrap gap-2">
-                {getTimetableHomePdfEntries().map(({ id, name }) => (
-                  <Button
-                    key={id}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleDownloadHomePdf(id, name)}
-                  >
-                    <DocumentArrowDownIcon className="h-4 w-4 mr-1" />
-                    {name}
-                  </Button>
-                ))}
+              <div className="space-y-2">
+                {getTimetableHomePdfEntries().map(({ id, name }) => {
+                  const weeks = timetablePdfWeeks(timetable)
+                  return (
+                    <div key={id} className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200 mr-1">
+                        <DocumentArrowDownIcon className="inline h-4 w-4 mr-1 align-[-3px]" />
+                        {name}
+                      </span>
+                      {weeks.length > 0 ? (
+                        weeks.map((w) => (
+                          <Button
+                            key={w.number}
+                            variant="outline"
+                            size="sm"
+                            title={`${name} – ${w.title}`}
+                            onClick={() => handleDownloadHomePdf(id, name, w.number)}
+                          >
+                            {w.label}
+                          </Button>
+                        )).concat(
+                          weeks.length > 1
+                            ? [
+                                <Button
+                                  key="all"
+                                  variant="secondary"
+                                  size="sm"
+                                  title={`${name} – all ${weeks.length} weeks in one PDF`}
+                                  onClick={() => handleDownloadHomePdf(id, name)}
+                                >
+                                  All weeks
+                                </Button>,
+                              ]
+                            : []
+                        )
+                      ) : (
+                        <Button variant="outline" size="sm" onClick={() => handleDownloadHomePdf(id, name)}>
+                          Download
+                        </Button>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}

@@ -25,6 +25,7 @@ import { Timetable, TimetableCreateRequest, timetableStatusLabel, isEditableTime
 import TimetableCreateModal from '@/components/TimetableCreateModal'
 import TimetableViewModal from '@/components/TimetableViewModal'
 import OutreachPdfModal from '@/components/OutreachPdfModal'
+import { timetablePdfWeeks } from '@/lib/timetablePdfWeeks'
 
 const Timetables: React.FC = () => {
   const { user, isLoading: authLoading } = useAuth()
@@ -246,10 +247,10 @@ const Timetables: React.FC = () => {
       .filter((e): e is { id: string; name: string } => e != null)
   }
 
-  const handleDownloadHomePdf = async (timetableId: string, homeId: string, homeLabel: string) => {
+  const handleDownloadHomePdf = async (timetableId: string, homeId: string, homeLabel: string, week?: number) => {
     try {
-      toast.loading(`Preparing PDF (${homeLabel})…`)
-      await timetablesApi.downloadHomePdf(timetableId, homeId)
+      toast.loading(`Preparing PDF (${homeLabel}${week != null ? `, week ${week}` : ''})…`)
+      await timetablesApi.downloadHomePdf(timetableId, homeId, week)
       toast.dismiss()
       toast.success('PDF downloaded')
     } catch (error: any) {
@@ -720,22 +721,62 @@ const Timetables: React.FC = () => {
 
                     {['generated', 'published', 'archived'].includes(timetable.status) &&
                       getTimetableHomePdfEntries(timetable).length > 0 && (
-                        <div className="flex flex-wrap gap-1 border-t border-neutral-200 dark:border-neutral-600 pt-2">
-                          <span className="text-xs text-neutral-600 dark:text-neutral-400 self-center mr-1">
-                            PDF
+                        <div className="space-y-1.5 border-t border-neutral-200 dark:border-neutral-600 pt-2">
+                          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+                            PDF – one file per home per week
                           </span>
-                          {getTimetableHomePdfEntries(timetable).map(({ id, name }) => (
-                            <Button
-                              key={id}
-                              variant="outline"
-                              size="sm"
-                              className="text-xs"
-                              onClick={() => handleDownloadHomePdf(timetable.id, id, name)}
-                            >
-                              <DocumentArrowDownIcon className="h-3.5 w-3.5 mr-1" />
-                              {name.length > 18 ? `${name.slice(0, 16)}…` : name}
-                            </Button>
-                          ))}
+                          {getTimetableHomePdfEntries(timetable).map(({ id, name }) => {
+                            const weeks = timetablePdfWeeks(timetable)
+                            return (
+                              <div key={id} className="flex flex-wrap items-center gap-1">
+                                <span
+                                  className="text-xs font-medium text-neutral-800 dark:text-neutral-200 mr-1 min-w-0 max-w-[10rem] truncate"
+                                  title={name}
+                                >
+                                  <DocumentArrowDownIcon className="inline h-3.5 w-3.5 mr-1 align-[-2px]" />
+                                  {name}
+                                </span>
+                                {weeks.length > 0 ? (
+                                  weeks.map((w) => (
+                                    <Button
+                                      key={w.number}
+                                      variant="outline"
+                                      size="sm"
+                                      className="text-xs"
+                                      title={`${name} – ${w.title}`}
+                                      onClick={() => handleDownloadHomePdf(timetable.id, id, name, w.number)}
+                                    >
+                                      {w.label}
+                                    </Button>
+                                  )).concat(
+                                    weeks.length > 1
+                                      ? [
+                                          <Button
+                                            key="all"
+                                            variant="secondary"
+                                            size="sm"
+                                            className="text-xs"
+                                            title={`${name} – all ${weeks.length} weeks in one PDF`}
+                                            onClick={() => handleDownloadHomePdf(timetable.id, id, name)}
+                                          >
+                                            All weeks
+                                          </Button>,
+                                        ]
+                                      : []
+                                  )
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-xs"
+                                    onClick={() => handleDownloadHomePdf(timetable.id, id, name)}
+                                  >
+                                    Download
+                                  </Button>
+                                )}
+                              </div>
+                            )
+                          })}
                         </div>
                       )}
                   </div>

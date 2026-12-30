@@ -1151,9 +1151,13 @@ export const timetablesApi = {
     return response.data;
   },
 
-  /** Download PDF schedule for one home (blob save). */
-  downloadHomePdf: (timetableId: string, homeId: string): Promise<void> =>
-    downloadPdfFile(`/timetables/${timetableId}/homes/${homeId}/pdf`, undefined, 'timetable.pdf'),
+  /** Download PDF schedule for one home (blob save): every week, or just `week` (1-based). */
+  downloadHomePdf: (timetableId: string, homeId: string, week?: number): Promise<void> =>
+    downloadPdfFile(
+      `/timetables/${timetableId}/homes/${homeId}/pdf`,
+      week != null ? { week } : undefined,
+      week != null ? `timetable_week${week}.pdf` : 'timetable.pdf'
+    ),
 
   /** Cities with community outreach homes (for the combined outreach PDF). */
   getOutreachCities: async (): Promise<OutreachCity[]> => {
