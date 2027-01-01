@@ -119,7 +119,7 @@ function App() {
           <Route path="/key-worker-access" element={<RequireAdmin><KeyWorkerAccess /></RequireAdmin>} />
           <Route path="/staff" element={<RequireManagement><RequirePermission allowed={permissions.canViewStaff} fallback={landingPath(permissions)}><StaffManagement /></RequirePermission></RequireManagement>} />
           <Route path="/services" element={<RequireManagement><Services /></RequireManagement>} />
-          <Route path="/clock-in-analysis" element={<RequireAdmin><ClockInAnalysis /></RequireAdmin>} />
+          <Route path="/clock-in-analysis" element={<RequirePermission allowed={permissions.canClockForOthers} fallback={landingPath(permissions)}><ClockInAnalysis /></RequirePermission>} />
 
           {/* Admin-only pages */}
           <Route path="/homes" element={<RequireAdmin><Homes /></RequireAdmin>} />

@@ -66,7 +66,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: 'Messages', href: '/messages', icon: ChatBubbleLeftRightIcon, current: location.pathname === '/messages' },
     ...(permissions.canViewMyHours ? [{ name: 'My Hours', href: '/my-hours', icon: ChartBarIcon, current: location.pathname === '/my-hours' }] : []),
     { name: 'Availability/Leave', href: '/availability', icon: CheckCircleIcon, current: location.pathname === '/availability' },
-    ...(permissions.isAdmin ? [{ name: 'Clock-In Analysis', href: '/clock-in-analysis', icon: ClockIcon, current: location.pathname === '/clock-in-analysis' }] : []),
+    ...(permissions.canClockForOthers ? [{ name: 'Clock-In Analysis', href: '/clock-in-analysis', icon: ClockIcon, current: location.pathname === '/clock-in-analysis' }] : []),
     ...(permissions.canViewStaff ? [{ name: 'Staff', href: '/staff', icon: UsersIcon, current: location.pathname === '/staff' }] : []),
     ...(permissions.canManageHomes ? [{ name: 'Homes', href: '/homes', icon: BuildingOfficeIcon, current: location.pathname === '/homes' }] : []),
     ...(permissions.isAdmin || permissions.isKeyWorker

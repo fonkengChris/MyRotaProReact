@@ -173,6 +173,8 @@ export function usePermissions() {
     canUseShiftSelection: personalPage('shift_selection'),
     canUseShiftSwaps: personalPage('shift_swaps'),
     canViewMyHours: personalPage('my_hours'),
+    // Clock-In Analysis + starting/ending shifts for staff: admins, and key workers it's on for.
+    canClockForOthers: isAdmin || (isKeyWorker && user.access?.clock_for_others === 'visible'),
     canApproveRequests: isManagement,
     canManageTimeOff: isManagement,
     // Leave approval/denial is admin-only; key workers can view and cancel but not decide.

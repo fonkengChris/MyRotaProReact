@@ -39,6 +39,7 @@ import { KeyWorkerAccess, KeyWorkerAccessResponse,
   RestException,
   HoursCapException,
   ClockOutResponse,
+  ClockForStaffRequest,
   AttendanceLogsResponse,
   OrganizationSettings,
   ServiceUser,
@@ -513,13 +514,15 @@ export const shiftsApi = {
     return response.data
   },
 
-  clockIn: async (shiftId: string): Promise<Shift> => {
-    const response = await api.post<Shift>(`/shifts/${shiftId}/clock-in`)
+  // Pass `forStaff` to start/end the shift for someone else (admins, or key workers with
+  // clock_for_others).
+  clockIn: async (shiftId: string, forStaff?: ClockForStaffRequest): Promise<Shift> => {
+    const response = await api.post<Shift>(`/shifts/${shiftId}/clock-in`, forStaff)
     return response.data
   },
 
-  clockOut: async (shiftId: string): Promise<ClockOutResponse> => {
-    const response = await api.post<ClockOutResponse>(`/shifts/${shiftId}/clock-out`)
+  clockOut: async (shiftId: string, forStaff?: ClockForStaffRequest): Promise<ClockOutResponse> => {
+    const response = await api.post<ClockOutResponse>(`/shifts/${shiftId}/clock-out`, forStaff)
     return response.data
   },
 
@@ -529,6 +532,7 @@ export const shiftsApi = {
     start_date?: string
     end_date?: string
     status?: string
+    view?: 'today'
   }): Promise<AttendanceLogsResponse> => {
     const response = await api.get<AttendanceLogsResponse>('/shifts/attendance/logs', { params })
     return response.data

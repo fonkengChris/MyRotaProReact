@@ -55,6 +55,21 @@ export const KEY_WORKER_ACCESS_GROUPS: Array<{
     ],
   },
   {
+    title: 'Attendance',
+    description: 'Covering for staff who cannot clock in or out themselves.',
+    fields: [
+      {
+        key: 'clock_for_others',
+        label: 'Start and end shifts for staff',
+        help: 'Opens Clock-In Analysis and lets them start or end a shift for staff in their Home coverage, with a time and a reason. The staff member is told.',
+        options: [
+          { value: 'hidden', label: 'Off' },
+          { value: 'visible', label: 'On' },
+        ],
+      },
+    ],
+  },
+  {
     title: 'Homes',
     description: 'Which homes the management pages cover.',
     fields: [

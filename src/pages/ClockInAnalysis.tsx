@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
 import { format, startOfWeek, endOfWeek } from 'date-fns'
 import {
   ClockIcon,
@@ -7,6 +8,9 @@ import {
   ExclamationTriangleIcon,
   UserGroupIcon,
   NoSymbolIcon,
+  CalendarDaysIcon,
+  PlayIcon,
+  StopIcon,
 } from '@heroicons/react/24/outline'
 import { shiftsApi, homesApi } from '@/lib/api'
 import { usePermissions } from '@/hooks/useAuth'
@@ -15,6 +19,8 @@ import { Card, CardContent } from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
 import PageHeader from '@/components/common/PageHeader'
 import KpiTile from '@/components/common/KpiTile'
+import Button from '@/components/ui/Button'
+import ClockForStaffModal, { type ClockAction } from '@/components/ClockForStaffModal'
 import type { AttendanceLog, AttendanceStatus } from '@/types'
 
 type StatusFilter = 'all' | AttendanceStatus
@@ -50,9 +56,34 @@ function statusBadge(log: AttendanceLog) {
   }
 }
 
-/** Admin analysis of clock-in / clock-out logs across all staff. */
+/** Who started/ended the shift for the staff member, shown under the time. */
+function RecordedBy({ name, reason }: { name: string | null; reason: string | null }) {
+  if (!name) return null
+  return (
+    <p className="mt-0.5 text-xs text-muted-foreground" title={reason ?? undefined}>
+      by {name}
+    </p>
+  )
+}
+
+/** Why a today-view row has no Start/End button, or null when it can have one. */
+function blockedReason(log: AttendanceLog): string | null {
+  if (log.awaiting_approval) return 'Awaiting approval'
+  if (log.covered_by_background) return 'Covered by background shift'
+  return null
+}
+
+/**
+ * Clock-in / clock-out logs across all staff. Admins, and key workers with the
+ * clock_for_others access, who can also start or end a shift for staff in the Today view.
+ */
 const ClockInAnalysis: React.FC = () => {
-  const { canViewAllHomes } = usePermissions()
+  const { canViewAllHomes, canClockForOthers } = usePermissions()
+  const queryClient = useQueryClient()
+
+  // Today view: today's shifts plus last night's still running, with Start/End buttons.
+  const [todayView, setTodayView] = useState(false)
+  const [clockTarget, setClockTarget] = useState<{ log: AttendanceLog; action: ClockAction } | null>(null)
 
   // Default to the current week (Mon–Sun).
   const [startDate, setStartDate] = useState(() =>
@@ -73,15 +104,19 @@ const ClockInAnalysis: React.FC = () => {
   })
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['attendanceLogs', startDate, endDate, homeId, status],
+    queryKey: ['attendanceLogs', todayView ? 'today' : `${startDate}:${endDate}`, homeId, status],
     queryFn: () =>
-      shiftsApi.attendanceLogs({
-        start_date: startDate,
-        end_date: endDate,
-        home_id: homeId || undefined,
-        status: status === 'all' ? undefined : status,
-      }),
-    refetchInterval: 60_000,
+      shiftsApi.attendanceLogs(
+        todayView
+          ? { view: 'today', home_id: homeId || undefined, status: status === 'all' ? undefined : status }
+          : {
+              start_date: startDate,
+              end_date: endDate,
+              home_id: homeId || undefined,
+              status: status === 'all' ? undefined : status,
+            }
+      ),
+    refetchInterval: todayView ? 30_000 : 60_000,
   })
 
   const summary = data?.summary
@@ -103,12 +138,28 @@ const ClockInAnalysis: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Clock-In Analysis"
-        subtitle="Clock-in / clock-out logs across all staff"
+        subtitle={
+          todayView
+            ? `Today's shifts, ${format(new Date(), 'EEEE d MMMM')}, started or not, plus last night's still running`
+            : 'Clock-in / clock-out logs across all staff'
+        }
+        actions={
+          <Button
+            variant={todayView ? 'primary' : 'outline'}
+            size="sm"
+            onClick={() => setTodayView((v) => !v)}
+            aria-pressed={todayView}
+          >
+            <CalendarDaysIcon className="mr-2 h-4 w-4" />
+            {todayView ? 'Back to date range' : "Today's shifts"}
+          </Button>
+        }
       />
 
       {/* Filters */}
       <Card>
         <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+          {!todayView && (<>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-neutral-700 dark:text-neutral-300">From</span>
             <input
@@ -129,6 +180,7 @@ const ClockInAnalysis: React.FC = () => {
               className="rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </label>
+          </>)}
           {canViewAllHomes && (
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-neutral-700 dark:text-neutral-300">Home</span>
@@ -207,7 +259,7 @@ const ClockInAnalysis: React.FC = () => {
             </p>
           ) : filteredLogs.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No clock-in records for the selected filters.
+              {todayView ? 'No shifts today for the selected filters.' : 'No clock-in records for the selected filters.'}
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -222,6 +274,9 @@ const ClockInAnalysis: React.FC = () => {
                     <th className="px-4 py-3 font-medium">Clock out</th>
                     <th className="px-4 py-3 font-medium">Worked</th>
                     <th className="px-4 py-3 font-medium">Status</th>
+                    {todayView && canClockForOthers && (
+                      <th className="px-4 py-3 font-medium text-right">Action</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -258,6 +313,7 @@ const ClockInAnalysis: React.FC = () => {
                         ) : (
                           '—'
                         )}
+                        <RecordedBy name={log.clock_in_recorded_by} reason={log.clock_in_recorded_reason} />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                         {log.clock_out_time ? (
@@ -270,11 +326,37 @@ const ClockInAnalysis: React.FC = () => {
                         ) : (
                           '—'
                         )}
+                        <RecordedBy name={log.clock_out_recorded_by} reason={log.clock_out_recorded_reason} />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                         {formatMinutes(log.worked_minutes)}
                       </td>
                       <td className="px-4 py-3">{statusBadge(log)}</td>
+                      {todayView && canClockForOthers && (
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          {log.clock_out_time ? null : blockedReason(log) ? (
+                            <span className="text-xs text-muted-foreground">{blockedReason(log)}</span>
+                          ) : log.clock_in_time ? (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => setClockTarget({ log, action: 'end' })}
+                            >
+                              <StopIcon className="mr-1 h-4 w-4" />
+                              End
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="success"
+                              size="sm"
+                              onClick={() => setClockTarget({ log, action: 'start' })}
+                            >
+                              <PlayIcon className="mr-1 h-4 w-4" />
+                              Start
+                            </Button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -283,6 +365,16 @@ const ClockInAnalysis: React.FC = () => {
           )}
         </CardContent>
       </Card>
+
+      <ClockForStaffModal
+        log={clockTarget?.log ?? null}
+        action={clockTarget?.action ?? 'start'}
+        onClose={() => setClockTarget(null)}
+        onDone={(message) => {
+          toast.success(message)
+          queryClient.invalidateQueries({ queryKey: ['attendanceLogs'] })
+        }}
+      />
     </div>
   )
 }

@@ -43,6 +43,7 @@ export interface KeyWorkerAccess {
   shift_selection: KeyWorkerPageVisibility
   shift_swaps: KeyWorkerPageVisibility
   my_hours: KeyWorkerPageVisibility
+  clock_for_others: KeyWorkerPageVisibility
   service_users: 'all' | 'own'
   home_scope: 'all' | 'own'
 }
@@ -536,6 +537,23 @@ export interface AttendanceLog {
   minutes_late: number
   minutes_over: number
   is_late: boolean
+  /** Held until an admin approves the shift; nobody can start it yet. */
+  awaiting_approval: boolean
+  /** A 1-to-1 inside their background shift: nothing to start (today view only). */
+  covered_by_background: boolean
+  /** Who started/ended the shift for the staff member, and why. Null = staff did it. */
+  clock_in_recorded_by: string | null
+  clock_in_recorded_reason: string | null
+  clock_out_recorded_by: string | null
+  clock_out_recorded_reason: string | null
+}
+
+/** Sent when someone starts or ends a shift for a staff member. */
+export interface ClockForStaffRequest {
+  user_id: string
+  /** ISO instant; defaults to now on the server. */
+  time?: string
+  reason: string
 }
 
 export interface AttendanceSummary {
