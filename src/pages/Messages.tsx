@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { messagesApi } from '@/lib/api'
 import { Message, MessageConversationSummary, UserRole } from '@/types'
@@ -821,6 +822,19 @@ const Messages: React.FC = () => {
                                     <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[15px] leading-relaxed">
                                       {m.body}
                                     </p>
+                                  )}
+                                  {!editing && !deleted && m.link?.url?.startsWith('/') && (
+                                    <Link
+                                      to={m.link.url}
+                                      className={cn(
+                                        'mt-2 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold',
+                                        mine
+                                          ? 'bg-white text-primary-700 hover:bg-primary-50'
+                                          : 'bg-primary-600 text-white hover:bg-primary-700'
+                                      )}
+                                    >
+                                      {m.link.label || 'Open'} →
+                                    </Link>
                                   )}
                                   {!editing && (
                                     <p

@@ -177,6 +177,8 @@ export interface Message {
   from_user_id: string
   to_user_id: string
   body: string
+  // Button under the body on system notifications (e.g. "Open shift on rota"); url is an app path.
+  link?: { url: string; label: string } | null
   read_at: string | null
   created_at: string | null
   edited_at?: string | null
